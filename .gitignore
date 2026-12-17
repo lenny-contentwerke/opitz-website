@@ -1,0 +1,10 @@
+# ältere Fassungen, Rohbilder und interne Unterlagen bleiben lokal
+alt/
+quellen/render/
+quellen/ph/
+quellen/contentliste.html
+*.pdf
+.claude/
+node_modules/
+__pycache__/
+shots/
