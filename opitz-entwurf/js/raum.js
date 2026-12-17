@@ -3,9 +3,9 @@
    Alle Koordinaten sind Bildpunkte der Renderings; GEO (raum/geo.js) kommt aus quellen/raum.py. */
 (() => {
 const c01 = v => v < 0 ? 0 : v > 1 ? 1 : v, seg = (p, a, b) => c01((p - a) / (b - a));
-const raus = t => 1 - (1 - t) ** 3, weich = t => t * t * (3 - 2 * t), feder = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-6.2 * t) * Math.cos(8.4 * t);
+const raus = t => 1 - (1 - t) ** 3, weich = t => t * t * (3 - 2 * t), sanft = t => t * t * t * (t * (6 * t - 15) + 10), feder = t => t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.exp(-6.2 * t) * Math.cos(8.4 * t);
 const RUHIG = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const flaeche = document.getElementById('szene'), x = flaeche.getContext('2d', { alpha: false }), DUNKEL = '#0a0a0c';
+const flaeche = document.getElementById('szene'), DUNKEL = '#0a0a0c'; let x = flaeche.getContext('2d', { alpha: false });
 const BW = 1920, BH = 1200, B = {}, lade_ = {};
 let w = 1, h = 1, dpr = 1, art = '', A = null, schmal = false, schmutzig = true, sichtbar = true;
 
@@ -80,7 +80,7 @@ function baueA() {
   const g = GEO['A_' + art], W = art === 'quer' ? 1920 : 1000, H = art === 'quer' ? 1200 : 1780, P = k => poly(g[k], W, H), m = (a, b) => { const r = []; for (let i = 0; i < Math.max(a.length, b.length); i++) { if (a[i]) r.push(a[i]); if (b[i]) r.push(b[i]); } return r; };
   A = { W, H, kreide: P('kreide'), s1: m(P('staender'), P('seite')), s2: P('wolle'), s3: m(m(P('platten'), P('seitplatten')), P('decke')), s4: P('farbe'), s5: P('dielen').sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0), tuer: poly([g.tuer], W, H)[0] };
 }
-const PH = { k: [.02, .1], s1: [.095, .215], s2: [.25, .345], s3: [.375, .5], s4: [.535, .64], s5: [.655, .745], s6: [.76, .8], s7: [.825, .862], zoom: [.89, 1] };
+const PH = { k: [.02, .1], s1: [.095, .215], s2: [.25, .345], s3: [.375, .5], s4: [.535, .64], s5: [.655, .745], s6: [.755, .805], s7: [.812, .872], zoom: [.885, 1] };
 function zeichneA(p) {
   const b = i => B[art + i], z = k => seg(p, ...PH[k]), voll = (i, a = 1) => { const m = b(i); if (m && a > 0) { x.globalAlpha = a; x.drawImage(m, 0, 0); x.globalAlpha = 1; } };
   const st = p >= PH.s7[0] ? 6 : p >= PH.s6[0] ? 5 : p >= PH.s5[0] ? 4 : p >= PH.s4[0] ? 3 : p >= PH.s3[0] ? 2 : p >= PH.s2[0] ? 1 : 0;
@@ -93,7 +93,7 @@ function zeichneA(p) {
   if (st === 3) { const t = z('s4'), m = b(4); if (t > 0 && m) { voll(4, seg(t, .1, .9) * .0 + seg(t, .86, 1)); bahnen(m, A.s4, c01(t / .9), { werkzeug: 'rolle', gross: 1.22 }); } }
   if (st === 4) { const t = z('s5'), m = b(5); if (t > 0 && m) { stuecke(m, A.s5, t, (s, r) => ({ x: r * 60 * q, y: -r * 190 * q, r: r * .05 }), { len: .22 }); voll(5, naht(t)); } }
   if (st === 5) voll(6, weich(z('s6')));
-  if (st === 6) { const t = z('s7'); voll(7, t < .5 ? weich(t * 2) * .35 : t < .62 ? .12 : t < .74 ? .85 : t < .8 ? .5 : .5 + .5 * seg(t, .8, 1)); }
+  if (st === 6) voll(7, sanft(z('s7')));
 }
 
 /* ---- Raum B ---- */
@@ -121,7 +121,7 @@ const tafel = {};
 function schild(abend) {
   const s = GB.schild, n = Z.name.trim() || 'Ihr Name'; if (Z.schild <= 0) return; const k = abend ? 'a' : 't', R = 70, W = s.w + R * 5, H = s.h + R * 2; let T = tafel[k];
   if (!T || T.n !== n || T.schrift !== schriftDa || (T.skala !== skala && p >= 1)) { const c = leinwand(W * skala, H * skala), g = c.getContext('2d'); g.scale(skala, skala); g.translate(W / 2 - s.mx, H / 2 - s.my); schreibe(g, s, n, abend, skala); T = tafel[k] = { c, n, skala, schrift: schriftDa }; }
-  const a = x.globalAlpha; x.globalAlpha = Z.schild * (Z.name.trim() ? 1 : .34) * (abend ? Z.abend : 1); x.drawImage(T.c, s.mx - W / 2, s.my - H / 2, W, H); x.globalAlpha = a;
+  const a = x.globalAlpha; x.globalAlpha = Z.schild * (Z.name.trim() ? 1 : .34); x.drawImage(T.c, s.mx - W / 2, s.my - H / 2, W, H); x.globalAlpha = a;
 }
 function schreibe(x, s, n, abend, skala) {
   x.textAlign = 'center'; x.textBaseline = 'middle'; // Buchstabenabstand wächst mit der Schrift
@@ -135,15 +135,22 @@ function schreibe(x, s, n, abend, skala) {
 }
 let skala = 1, schriftDa = false;
 function moebel(z) { const t = Z.moebel, n = `m${Z.branche}`, m = B[`${n}_${z}`], L = GEO.lage[n]; if (!m || !L || t <= 0) return; const a = x.globalAlpha; x.globalAlpha = a * c01(t * 4); x.drawImage(m, L[0], L[1] - (1 - feder(t)) * 170); x.globalAlpha = a; }
+function abendbild() { x.drawImage(B.roh_abend, 0, 0); for (const k of KL) if (stand[k] > 0) ebene(k, 'abend', stand[k]); moebel('abend'); schild(true); }
+const N = {};
+function nacht() { // zum Überblenden erst das ganze Abendbild zusammensetzen, sonst schimmert der Rohbau durch
+  const q = Math.min(1.5, Math.max(.5, skala)), n = [q, Z.branche, Z.moebel, Z.schild, Z.name, schriftDa, !!B[`m${Z.branche}_abend`], ...KL.map(k => stand[k] + (B[k + '_abend'] ? 'x' : ''))].join();
+  if (N.n !== n) { const haupt = x; if (N.q !== q) { N.c = leinwand(BW * q, BH * q); N.g = N.c.getContext('2d'); N.q = q; } x = N.g; x.setTransform(q, 0, 0, q, 0, 0); x.globalAlpha = 1; abendbild(); x = haupt; N.n = n; }
+  return N.c;
+}
 function zeichneB() {
   if (!B.roh_tag) { x.fillStyle = DUNKEL; x.fillRect(0, 0, BW, BH); return; }
   x.drawImage(B.roh_tag, 0, 0); for (const k of KL) if (stand[k] > 0) ebene(k, 'tag', stand[k]);
   if (Z.branche >= 0 && Z.riss > 0) { const a = x.globalAlpha; x.globalAlpha = a * (1 - seg(Z.moebel, .25, .6)); if (x.globalAlpha > 0) kreide(GB.fuss[Z.branche], Z.riss, 3); x.globalAlpha = a; }
   moebel('tag'); schild(false);
   if (Z.abend > 0) { // erst Dämmerung, dann geht das Licht an
-    const a = x.globalAlpha, d = seg(Z.abend, 0, .45), t = Z.abend, an = t < .5 ? 0 : t < .56 ? .7 : t < .62 ? .12 : t < .68 ? .9 : t < .73 ? .45 : seg(t, .73, .85) * .55 + .45;
+    const a = x.globalAlpha, d = weich(seg(Z.abend, 0, .5)), an = sanft(seg(Z.abend, .38, 1));
     x.globalAlpha = a * d * .8; x.fillStyle = '#0a1324'; x.fillRect(0, 0, BW, BH);
-    if (an > 0 && B.roh_abend) { x.globalAlpha = a * an; x.drawImage(B.roh_abend, 0, 0); for (const k of KL) if (stand[k] > 0) ebene(k, 'abend', stand[k]); moebel('abend'); if (an > .6) schild(true); }
+    if (an >= 1 && B.roh_abend) { x.globalAlpha = a; abendbild(); } else if (an > 0 && B.roh_abend) { x.globalAlpha = a * an; x.drawImage(nacht(), 0, 0, BW, BH); }
     x.globalAlpha = a;
   }
 }
@@ -163,15 +170,18 @@ function maleB(T) { skala = T.s * dpr; setze(T); zeichneB(); }
 function fussB(T) { x.setTransform(dpr, 0, 0, dpr, 0, 0); const y = T.y + BH * T.s; if (y < h) { x.fillStyle = DUNKEL; x.fillRect(0, y - 1, w, h - y + 2); } if (schmal) { const g = x.createLinearGradient(0, y - 90, 0, y); g.addColorStop(0, 'rgba(10,10,12,0)'); g.addColorStop(1, DUNKEL); x.fillStyle = g; x.fillRect(0, y - 90, w, 91); } }
 function zeichne(p) {
   if (p >= 1) { const T = zielB(1); maleB(T); fussB(T); return; }
-  const T = deckend(A.W, A.H, w, h, .5, art === 'quer' ? .52 : .46), q = weich(seg(p, PH.zoom[0], schmal ? .975 : 1)), D = A.tuer, dw = D.w * T.s, dh = D.h * T.s, zm = Math.max(w / dw, h / dh) * 1.16;
+  const T = deckend(A.W, A.H, w, h, .5, art === 'quer' ? .52 : .46), q = sanft(seg(p, PH.zoom[0], 1)), D = A.tuer, dw = D.w * T.s, dh = D.h * T.s, zm = Math.max(w / dw, h / dh) * 1.16;
   const z0 = 1 + seg(p, 0, PH.zoom[0]) * .045, zz = z0 * (zm / z0) ** q, cx = T.x + D.mx * T.s, cy = T.y + D.my * T.s, fx = (zm * cx - w / 2) / (zm - 1), fy = (zm * cy - h / 2) / (zm - 1);
   x.setTransform(dpr, 0, 0, dpr, 0, 0); x.translate(fx, fy); x.scale(zz, zz); x.translate(-fx, -fy); x.translate(T.x, T.y); x.scale(T.s, T.s);
   zeichneA(p);
   if (q > 0) { // hinter der Tür liegt bereits der nächste Raum
-    const E = zielB(schmal ? seg(p, .972, 1) : 1), mx = fx + zz * (cx - fx), my = fy + zz * (cy - fy), bx = (w / 2 - E.x) / E.s, by = (h / 2 - E.y) / E.s, hb = dw * zz / 2, hh = dh * zz / 2,
-      s = Math.min(E.s, 1.03 * Math.max(hb / bx, hb / (BW - bx), hh / by, hh / (BH - by))); // füllt die Türöffnung, bis der Raum seine volle Größe hat
+    const E = zielB(schmal ? seg(p, .966, 1) : 1), mx = fx + zz * (cx - fx), my = fy + zz * (cy - fy), bx = (w / 2 - E.x) / E.s, by = (h / 2 - E.y) / E.s, hb = dw * zz / 2, hh = dh * zz / 2,
+      li = Math.max(0, mx - hb), re = Math.min(w, mx + hb), ob = Math.max(0, my - hh), un = Math.min(schmal ? E.y + BH * E.s : h, my + hh), // sichtbarer Teil der Öffnung
+      D_ = Math.log(zm / z0), qv = Math.min(1, Math.max(.2, Math.log(2 * E.s * Math.min(Math.min(bx, BW - bx) / dw, Math.min(by, BH - by) / dh) / z0) / D_)), // ab hier ist die Tür größer als das Bild
+      s = E.s * Math.exp(-D_ / qv * Math.max(0, qv - q) ** 2), dx = mx - w / 2, dy = my - h / 2, // der Raum füllt die Öffnung immer und läuft ohne Knick auf seine Größe und Mitte aus
+      rx = w / 2 + dx * weich(c01((dx > 0 ? li : w - re) / (w * .3))) - bx * s, ry = h / 2 + dy * weich(c01((dy > 0 ? ob : h - Math.min(h, my + hh)) / (h * .3))) - by * s;
     x.save(); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.beginPath(); x.rect(mx - dw * zz / 2, my - dh * zz / 2, dw * zz, dh * zz); x.clip(); x.globalAlpha = seg(q, .02, .22); x.fillStyle = DUNKEL; x.fillRect(0, 0, w, h);
-    const R = { s, x: mx - bx * s, y: my - by * s }; maleB(R); if (schmal) fussB(R); x.restore();
+    const R = { s, x: Math.min(li, Math.max(re - BW * s, rx)), y: Math.min(ob, Math.max(un - BH * s, ry)) }; maleB(R); if (schmal) fussB(R); x.restore();
   }
 }
 
@@ -180,11 +190,11 @@ async function ladeA() { const n = art; if (RUHIG) { await bild(n + 7); } else {
 const ladeAbend = () => { bild('roh_abend'); KL.forEach(k => ziel[k] && bild(k + '_abend')); if (Z.branche >= 0) bild(`m${Z.branche}_abend`); };
 
 /* ---- Takt ---- */
-let p = 0, pZiel = 0, vorher = 0, nochmal = false;
+const FOLGE = 17; let p = 0, pv = 0, pZiel = 0, vorher = 0, nochmal = false;
 const geh = (a, b, d) => a < b ? Math.min(b, a + d) : Math.max(b, a - d);
 function takt(jetzt) {
   const roh = jetzt - vorher || 16, dt = Math.min(60, roh); vorher = jetzt; let neu = schmutzig;
-  if (p !== pZiel) { p = RUHIG || Math.abs(pZiel - p) > .6 ? pZiel : p + (pZiel - p) * (1 - Math.exp(-Math.min(250, roh) / 110)); if (Math.abs(p - pZiel) < .0002) p = pZiel; neu = true; API.beiFortschritt?.(p); }
+  if (p !== pZiel) { if (RUHIG || Math.abs(pZiel - p) > .6) { p = pZiel; pv = 0; } else { const t = Math.min(.1, roh / 1000), d = p - pZiel, k = pv + FOLGE * d, e = Math.exp(-FOLGE * t); p = pZiel + (d + k * t) * e; pv = (pv - FOLGE * k * t) * e; if (Math.abs(p - pZiel) < .00004 && Math.abs(pv) < .0004) { p = pZiel; pv = 0; } } neu = true; API.beiFortschritt?.(p); }
   const f = RUHIG ? 1e9 : 1;
   for (const k of KL) if (stand[k] !== ziel[k] && B[k + '_tag']) { stand[k] = geh(stand[k], ziel[k], f * dt / G_[k] * (ziel[k] ? 1 : 2.4)); neu = true; }
   for (const [a, b, d] of [['riss', 'rissZiel', 1300], ['schild', 'schildZiel', 600], ['abend', 'aZiel', 3000]]) if (Z[a] !== Z[b] && (a !== 'abend' || B.roh_abend)) { Z[a] = geh(Z[a], Z[b], f * dt / d * (Z[b] ? 1 : 3)); neu = true; }
@@ -193,7 +203,7 @@ function takt(jetzt) {
   requestAnimationFrame(takt);
 }
 const API = window.Raum = {
-  RUHIG, seg, weich, stand, Z, get p() { return p; },
+  RUHIG, seg, weich, sanft, stand, Z, get p() { return p; },
   fortschritt(v) { pZiel = v; },
   branche(i) { if (i === Z.branche) return; Z.branche = i; Z.riss = 0; Z.rissZiel = 1; if (Z.mZiel) Z.moebel = 0; bild(`m${i}_tag`); schmutzig = true; },
   gewerk(k, an) { ziel[k] = an ? 1 : 0; if (Z.aZiel && an) bild(k + '_abend'); },

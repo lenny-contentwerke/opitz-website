@@ -10,7 +10,7 @@ function text(p) {
   const s = RUHIG ? (p < 1 ? 1 : 0) : 1 - seg(p, .045, .085); start.style.opacity = s; start.style.visibility = s > .01 ? 'visible' : 'hidden'; start.style.transform = `translateY(${(s - 1) * 40}px)`;
   const o = Math.min(seg(p, .09, .11), 1 - seg(p, .885, .9)); karte.style.opacity = o; karte.style.transform = `scale(${.94 + .06 * R.weich(o)})`;
   dunkel.style.opacity = 1 - seg(p, .89, .95);
-  const fo = seg(p, .95, .99); konf.style.opacity = fo; konf.style.visibility = fo > .01 ? 'visible' : 'hidden';
+  const fo = R.sanft(seg(p, .962, .998)); konf.style.opacity = fo; konf.style.visibility = fo > .01 ? 'visible' : 'hidden';
   let i = PHASEN.findIndex(([a, b]) => p < b + .006); if (i < 0) i = PHASEN.length - 1;
   balken.forEach((b, k) => b.style.transform = `scaleX(${seg(p, PHASEN[k][0], PHASEN[k][1])})`);
   if (i !== phase) { // Die Karte wächst in die neue Höhe
@@ -23,6 +23,45 @@ function rolle() { const b = ausbau.getBoundingClientRect(), weg = b.height - 0;
 addEventListener('scroll', rolle, { passive: true }); let breiteAlt = innerWidth, imFormular = false; // beim Drehen des Geräts im Formular bleiben
 addEventListener('scroll', () => { if (innerWidth === breiteAlt) { const r = $('#anfrage').getBoundingClientRect(); imFormular = r.top < innerHeight * .2 && r.bottom > innerHeight * .5; } }, { passive: true });
 addEventListener('resize', () => { inhalt.style.height = ''; if (innerWidth !== breiteAlt) { breiteAlt = innerWidth; if (imFormular) $('#anfrage').scrollIntoView({ behavior: 'instant' }); } rolle(); }); rolle(); text(R.p);
+
+/* ---- Gleiten: Das Mausrad liefert Rucke, hier wird daraus eine durchgehende Bewegung. Wer mitten in einem Bauschritt anhält, sieht ihn zu Ende laufen ---- */
+const g = { y: 0, v: 0, ziel: 0, w: 11, art: '', t: 0, ist: 0, dir: 1, eingabe: -1e9, bahn: null };
+const ENDE = [0, .24, .366, .522, .649, .75, .878, 1], ANFANG = [.045, .25, .375, .535, .655, .755, .885]; // Ruhepunkte und Beginn der Bauschritte
+const hoechst = () => document.documentElement.scrollHeight - innerHeight, stop_ = () => { g.art = ''; g.v = 0; };
+function los(art) { if (!g.art) { g.y = g.ist = scrollY; g.v = 0; g.t = 0; requestAnimationFrame(gleite); } g.art = art; }
+function gleite(jetzt) {
+  if (!g.art) return; if (Math.abs(scrollY - g.ist) > 2) return stop_(); // jemand anderes scrollt: Tastatur, Leiste, Suche
+  const dt = g.t ? Math.min(.05, (jetzt - g.t) / 1000) : 1 / 60; g.t = jetzt; let fertig;
+  if (g.bahn) { const b = g.bahn, u = Math.min(1, (jetzt - (b.t ||= jetzt)) / b.ms), y = b.von + (b.zu() - b.von) * R.sanft(u); g.v = (y - g.y) / dt; g.y = y; fertig = u >= 1; }
+  else { const d = g.y - g.ziel, k = g.v + g.w * d, e = Math.exp(-g.w * dt); g.y = g.ziel + (d + k * dt) * e; g.v = (g.v - g.w * k * dt) * e; fertig = Math.abs(g.y - g.ziel) < .4 && Math.abs(g.v) < 6; if (fertig) g.y = g.ziel; }
+  scrollTo({ top: g.y, behavior: 'instant' }); g.ist = scrollY;
+  if (fertig) { const b = g.bahn; g.bahn = null; stop_(); b?.danach?.(); } else requestAnimationFrame(gleite);
+}
+function ausklingen() { // nach der letzten Eingabe den angefangenen Bauschritt fertig laufen lassen
+  if (g.bahn || g.art === 'schritt' || performance.now() - g.eingabe > 2600 || finger) return;
+  const A = ausbau.offsetHeight, p = (g.art ? Math.max(0, Math.min(hoechst(), g.ziel)) : scrollY) / A, i = ANFANG.findIndex((a, k) => p > a && p < ENDE[k + 1] - .002); if (i < 0) return;
+  los('schritt'); g.w = i === 6 ? 4.2 : 5; g.ziel = Math.round((g.dir > 0 ? ENDE[i + 1] : ENDE[i]) * A);
+}
+let warten = 0, finger = false, yAlt = scrollY; const gleich = ms => { clearTimeout(warten); warten = setTimeout(ausklingen, ms); };
+if (!RUHIG) {
+  addEventListener('wheel', e => {
+    if ($('#galerie').open) return e.ctrlKey || e.preventDefault(); // hinter der Galerie bleibt die Seite stehen
+    if (e.ctrlKey || e.metaKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.target.closest?.('textarea')) return;
+    e.preventDefault(); const d = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? innerHeight : 1); if (!d) return;
+    const frei = g.art !== 'rad'; g.bahn = null; los('rad'); if (frei || d * (g.ziel - g.y) < 0) g.ziel = g.y + g.v * .1;
+    g.ziel = Math.max(0, Math.min(hoechst(), g.ziel + d)); g.w = Math.abs(d) < 50 ? 22 : 10; g.dir = Math.sign(d); g.eingabe = performance.now(); gleich(150); // feine Schritte vom Touchpad folgen enger
+  }, { passive: false });
+  addEventListener('touchstart', () => { finger = true; g.bahn = null; stop_(); }, { passive: true });
+  for (const n of ['touchend', 'touchcancel']) addEventListener(n, () => { finger = false; g.eingabe = performance.now(); gleich(220); }, { passive: true });
+  addEventListener('keydown', e => { if (/^(Arrow|Page|Home|End| )/.test(e.key) && !e.target.closest?.('input,textarea,select,[role=tablist],[role=slider]')) { g.bahn = null; stop_(); g.eingabe = performance.now(); } });
+  addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && g.art) { g.bahn = null; stop_(); } });
+  addEventListener('scroll', () => { const y = scrollY; if (y !== yAlt && g.art !== 'schritt') g.dir = Math.sign(y - yAlt); yAlt = y; if (!g.art) gleich(220); }, { passive: true });
+  addEventListener('click', e => { // Sprünge im Menü fahren hin, statt hart umzuschalten; mit der Tastatur bleibt es beim direkten Sprung
+    const a = e.target.closest?.('a[href^="#"]'), z = a && (a.hash === '#top' ? document.body : $(a.hash)); if (!z || !e.detail || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault(); const zu = () => Math.min(hoechst(), Math.max(0, z === document.body ? 0 : z.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(z).scrollMarginTop) || 0))), weg = Math.abs(zu() - scrollY);
+    if (weg < 2) return; stop_(); los('bahn'); g.bahn = { von: scrollY, zu, ms: Math.min(2200, 500 + weg * .3), danach: () => { if (location.hash !== a.hash) history.pushState(null, '', a.hash); z.focus?.({ preventScroll: true }); } };
+  });
+}
 
 /* ---- Vorwärmen: Glaskarte und Wasserwaage in der Ruhe nach dem Laden einmal unsichtbar (und ohne Text) zeigen, damit die Grafikkarte ihre Programme schon kennt, wenn man scrollt ---- */
 if (!RUHIG) addEventListener('load', () => setTimeout(() => {
@@ -80,7 +119,7 @@ bsp.onclick = () => galerie(bsp.dataset.p, $('img:last-child', bsp), gezeigt);
 $('#nochmal').onclick = () => { konf.reset(); [...bknopf, ...zknopf].forEach(b => b.setAttribute('aria-pressed', false)); $('#f-branche').value = $('#f-zeit').value = ''; br = -1; R.leer(); schritt(0); };
 
 /* Netlify Forms, ohne Cookies und ohne Captcha */
-const LOKAL = location.protocol === 'file:' || /^(localhost|127\.)/.test(location.hostname);
+const LOKAL = location.protocol === 'file:' || /^(localhost$|127\.)|\.github\.io$/.test(location.hostname); // GitHub Pages verschickt keine Formulare: dort gilt die Seite als Entwurf
 $$('form').forEach(fo => fo.addEventListener('submit', async e => {
   e.preventDefault(); const m = $('.meldung', fo), anfrage = fo === konf, k = $('.btn:not([type=button])', fo);
   const leer = $$('[required]', fo).find(i => !i.value.trim()); if (leer) { m.textContent = anfrage ? 'Bitte noch Name und Telefonnummer eintragen, damit wir zurückrufen können.' : 'Bitte noch Name und Telefonnummer eintragen.'; leer.focus(); return; }

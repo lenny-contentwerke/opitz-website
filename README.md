@@ -21,7 +21,11 @@ Siehe [quellen/LIESMICH.md](quellen/LIESMICH.md).
 
 ## Veröffentlichen
 
-`netlify.toml` zeigt auf `opitz-entwurf/`. Die Seite ist noch mit `noindex` für Suchmaschinen gesperrt, siehe „Vor dem Livegang“ in der Anleitung.
+Vorschau: https://lenny-contentwerke.github.io/opitz-website/ (GitHub Pages, Zweig `gh-pages`). Nach Änderungen auf `main` neu hochladen:
+
+    git subtree push --prefix opitz-entwurf origin gh-pages
+
+GitHub Pages kann keine Formulare verschicken, dort erscheint deshalb der Entwurfshinweis. Für den Livegang ist Netlify vorbereitet: `netlify.toml` zeigt auf `opitz-entwurf/`. Die Seite ist noch mit `noindex` für Suchmaschinen gesperrt, siehe „Vor dem Livegang“ in der Anleitung.
 
 ## Fremdes Material
 

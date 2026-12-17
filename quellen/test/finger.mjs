@@ -1,0 +1,13 @@
+import p from 'puppeteer-core';
+const b=await p.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist']});
+const W=ms=>new Promise(r=>setTimeout(r,ms)),s=await b.newPage();s.on('pageerror',e=>console.log('FEHLER',e.message));
+await s.setViewport({width:390,height:844,isMobile:true,hasTouch:true,deviceScaleFactor:3});await s.emulateCPUThrottling(4);await s.goto('http://localhost:4173/',{waitUntil:'networkidle0'});await W(3500);const c=await s.createCDPSession();
+const wisch=async(d,n=9)=>{let y=d>0?640:260;await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:200,y}]});for(let i=0;i<n;i++){y-=d/n;await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:200,y}]});await W(16)}await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})};
+const st=()=>s.evaluate(()=>[+Raum.p.toFixed(3),Math.round(scrollY)]);
+await s.evaluate(()=>{window.F=[];let v=performance.now();const l=n=>{F.push(n-v);v=n;requestAnimationFrame(l)};requestAnimationFrame(l)});
+const R=[];for(let i=0;i<12;i++){await wisch(380);await W(1900);R.push(await st())}console.log('abwärts',JSON.stringify(R));
+await wisch(-300);await W(2600);console.log('einmal zurück',await st());await wisch(-300);await W(2600);console.log('noch einmal zurück',await st());
+await wisch(380);await W(350);await wisch(100);await W(2500);console.log('Wisch während des Ausklingens',await st());
+console.log(await s.evaluate(()=>{F.shift();const T=F.sort((a,b)=>a-b);return {fps:Math.round(1000/(T.reduce((a,b)=>a+b)/T.length)),p95:+T[T.length*.95|0].toFixed(1),max:Math.round(T.at(-1))}}));
+await s.close();const t=await b.newPage();await t.setViewport({width:1440,height:900});await t.goto('http://localhost:4173/',{waitUntil:'networkidle0'});await W(1500);await t.evaluate(()=>document.querySelector('.projekt').scrollIntoView({block:'center'}));await W(600);await t.evaluate(()=>document.querySelector('.projekt').click());await W(900);const y=await t.evaluate(()=>scrollY);await t.mouse.move(700,450);for(let i=0;i<4;i++)await t.mouse.wheel({deltaY:100});await W(600);console.log('Galerie offen:',y,await t.evaluate(()=>scrollY));
+await b.close();
